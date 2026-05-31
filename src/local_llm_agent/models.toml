@@ -1,7 +1,7 @@
 # @dependency-start
 # responsibility Defines local LLM model candidates for coding-agent experiments.
-# upstream design model-selection.md explains model selection rationale
-# downstream implementation ../../experiments/local-llm-agent/experimentcode.py records selected model metadata in run output
+# upstream design ../../model-selection.md explains model selection rationale
+# downstream implementation mcp_server.py records selected model metadata in MCP output
 # @dependency-end
 schema_version = 1
 

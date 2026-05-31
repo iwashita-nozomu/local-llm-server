@@ -1,9 +1,9 @@
 #!/bin/sh
 # @dependency-start
-# responsibility Starts llama-server with repo-local runtime tuning knobs before launching the MCP stdio process.
+# responsibility Starts llama-server with standalone runtime tuning knobs before launching the MCP stdio process.
 # upstream environment Dockerfile packages this script in the LocalLLM container.
 # upstream environment env.example documents the LOCAL_LLM_* variables consumed here.
-# downstream implementation ../../python/local_llm_agent/mcp_server.py runs as the foreground MCP stdio process.
+# downstream implementation src/local_llm_agent/mcp_server.py runs as the foreground MCP stdio process.
 # @dependency-end
 set -eu
 

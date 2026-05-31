@@ -1,0 +1,69 @@
+# @dependency-start
+# responsibility Defines the standalone LocalLLM Python package and CLI entrypoints.
+# upstream design README.md documents the submodule command surface.
+# downstream implementation src/local_llm_agent/agent_runner.py provides the Pydantic AI CLI.
+# downstream implementation src/local_llm_agent/mcp_server.py provides the MCP stdio tool server.
+# downstream implementation Makefile exposes release and smoke commands.
+# @dependency-end
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "local-llm-agent"
+version = "0.1.0"
+description = "Standalone LocalLLM MCP and Pydantic AI command-line harness"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {file = "LICENSE"}
+dependencies = [
+  "pydantic-ai-slim[mcp,openai]>=1.104,<2",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8",
+  "pyright",
+  "ruff>=0.5",
+]
+
+[project.scripts]
+local-llm-agent = "local_llm_agent.agent_runner:main"
+local-llm-mcp = "local_llm_agent.mcp_server:main"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+local_llm_agent = ["models.toml", "py.typed"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["D", "E", "F", "I", "UP"]
+ignore = ["E501"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "pep257"
+
+[tool.pyright]
+typeCheckingMode = "strict"
+include = ["src", "tests"]
+exclude = [
+  "**/__pycache__",
+  "**/.pytest_cache",
+  "**/.ruff_cache",
+  "**/build",
+  "**/dist",
+  "**/*.egg-info",
+  ".release",
+]
+reportMissingTypeStubs = "warning"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

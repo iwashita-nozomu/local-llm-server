@@ -1,23 +1,21 @@
 # Local LLM Runtime
 <!--
 @dependency-start
-responsibility Documents local LLM runtime configuration for coding-agent experiments.
-upstream design ../../docker/README.md docker runtime guidance
+responsibility Documents standalone local LLM runtime configuration for coding-agent experiments.
+upstream implementation Makefile exposes standalone command and release checks
 downstream design model-selection.md local model selection rationale
-downstream implementation ../../experiments/local-llm-agent/experimentcode.py probes llama.cpp-compatible endpoints
-downstream implementation ../../tools/ci/check_fresh_clone.sh excludes model caches from clone overlays
-downstream environment ../../.dockerignore excludes local model artifacts from Docker build context
-downstream environment ../../docker/codex-container-profiles.toml forwards local LLM environment variables
+downstream implementation src/local_llm_agent/agent_runner.py provides the package-backed agent runner
+downstream implementation src/local_llm_agent/mcp_server.py provides the MCP stdio process
+downstream environment pyproject.toml declares the Pydantic AI agent dependency
 @dependency-end
 -->
 
-This vendored repository is the LocalLLM server runtime source of truth. The
-wrapper repository keeps experiment harnesses, MCP tool code, and CLI clients in
-the main tree, while `vendor/local-llm-server/` owns the llama.cpp server image,
-entrypoint, environment defaults, and model catalog. The runtime source of truth
-is `vendor/local-llm-server/Dockerfile`: one LocalLLM MCP
-container starts `llama-server` internally and exposes the MCP stdio process in
-the foreground.
+This vendored repository is the LocalLLM runtime, MCP, and agent CLI source of
+truth. A parent repository may attach it as a submodule and delegate commands to
+it, but the primary LocalLLM command surface does not require a parent
+`Makefile`, parent `python/`, or parent `pyproject.toml`. The runtime source of
+truth is `Dockerfile`: one LocalLLM MCP container starts `llama-server`
+internally and exposes the MCP stdio process in the foreground.
 
 ## Decision
 
@@ -25,10 +23,13 @@ the foreground.
 - Keep vLLM as a future GPU-host comparison path, not the default local path.
 - Use `LOCAL_LLM_*` variables inside the MCP container as the boundary between
   `llama-server` and MCP tool code.
+- Use `pydantic-ai-slim[mcp,openai]` for the first package-backed agent layer
+  over the OpenAI-compatible LocalLLM endpoint and repo-local MCP tools.
 - Keep devcontainers development-only. The development image must be able to
   build and run this MCP container for validation, but it is not the inference
   runtime.
-- Use `experiments/local-llm-agent/` for prompt/response experiments.
+- Use a parent repository's `experiments/local-llm-agent/` only for
+  prompt/response experiments.
 - Keep LocalLLM-specific skill packets under `local/skills/`; do not share them
   through AgentCanon or `.agents/skills/`.
 
@@ -37,7 +38,8 @@ the foreground.
 Start from the example file:
 
 ```bash
-cp vendor/local-llm-server/env.example .state/local-llm.env
+mkdir -p .state
+cp env.example .state/local-llm.env
 ```
 
 Edit `.state/local-llm.env`. The MCP container consumes this file through
@@ -62,10 +64,10 @@ The LocalLLM MCP container reads these variables directly.
 
 ## MCP/LLM Container
 
-Build the LocalLLM MCP container:
+Build the LocalLLM MCP container from this submodule:
 
 ```bash
-make local-llm-mcp-container-build
+make container-build
 ```
 
 The image builds `llama.cpp` for the current CPU-only target with OpenMP,
@@ -97,29 +99,29 @@ container smoke target: it validates that the dev environment can build and
 start the MCP container without requiring a GGUF model download.
 
 ```bash
-make local-llm-mcp-container-health
+make container-health
 ```
 
 Run the real MCP container with `llama-server` enabled after the GGUF file is
 mounted:
 
 ```bash
-make local-llm-mcp-container-run
+make container-run
 ```
 
 The container writes `llama-server` logs under `/runtime` so MCP stdio remains
 clean JSON-RPC.
 
-List the repo-local MCP tools without a live model:
+List the submodule-local MCP tools without a live model:
 
 ```bash
-make local-llm-mcp-tools
+make mcp-tools
 ```
 
 Run an offline host-side health check:
 
 ```bash
-make local-llm-mcp-health
+make mcp-health
 ```
 
 SSH dispatch is available through `local_llm.ssh_exec`, but it defaults to
@@ -129,13 +131,15 @@ LLM runtime dependencies through SSH.
 
 ## Harness Smoke
 
-Validate the managed experiment shape without a running model:
+Parent repositories can keep managed experiment targets outside this submodule.
+From a parent repository root, validate those experiment shapes when present:
 
 ```bash
 make local-llm-smoke
 ```
 
-Probe a real endpoint after `LOCAL_LLM_BASE_URL` and `LOCAL_LLM_MODEL` are set:
+From a parent repository root, probe a real endpoint after
+`LOCAL_LLM_BASE_URL` and `LOCAL_LLM_MODEL` are set:
 
 ```bash
 make local-llm-probe
@@ -150,8 +154,8 @@ experiments/report/<run_name>.md
 
 ## Model Catalog
 
-The repo-local shortlist lives in `models.toml`; the reasoning and hardware
-tiers live in `model-selection.md`.
+The repo-local shortlist is packaged at `src/local_llm_agent/models.toml`; the
+reasoning and hardware tiers live in `model-selection.md`.
 
 ## Model Artifact Storage
 
@@ -168,38 +172,75 @@ runtime instead of copying it with the repo workspace.
 
 ## MCP Tool CLI
 
-Use the repo-local MCP entrypoint for direct one-shot checks. It does not use
-Codex skills, `.codex/agents`, or vendor config.
+Use the submodule-local MCP entrypoint for direct one-shot checks. It does not
+use Codex skills, `.codex/agents`, or parent repository config.
 
 ```bash
-make local-llm-mcp-tools
-make local-llm-mcp-health
-make local-llm-chat ARGS='{"prompt":"Suggest a search strategy for a noisy optimization objective."}'
+make mcp-tools
+make mcp-health
+make chat ARGS='{"prompt":"Suggest a search strategy for a noisy optimization objective."}'
 ```
 
-## Interactive CLI
+## Pydantic AI Agent Runner
 
-Use the Rust CLI for direct terminal chat with the running llama.cpp server:
+Use the package-backed agent runner when you want the local LLM to operate
+through an agent abstraction rather than direct chat. The runner uses
+`pydantic-ai-slim[mcp,openai]` against `LOCAL_LLM_BASE_URL` and
+`LOCAL_LLM_MODEL`, and attaches `python -m local_llm_agent.mcp_server --stdio`
+through Pydantic AI's MCP toolset support. It does not replace the llama.cpp
+engine.
+
+Offline wiring check, no live model required:
 
 ```bash
-make local-llm-cli-build
-make local-llm-cli
-make local-llm-cli ARGS='-- "Return exactly: ok"'
+make agent-offline
 ```
 
-The CLI reads `.state/local-llm.env` by default. If direct HTTP access to
-`LOCAL_LLM_BASE_URL` is not reachable from the development shell, it falls back
-to `docker exec` through `.state/local-llm/container.name`.
+Run one real agent turn after the LocalLLM endpoint is reachable:
 
-The interactive REPL is line-oriented. Use `/paste` and finish with `/send` to
-submit multiline context as one message, or `/file PATH` to submit a UTF-8 file
-as one message. Use `/status` to inspect the selected Docker container, current
-resource use, and recent `llama-server` token timings without sending another
-prompt.
+```bash
+make agent ARGS='--prompt "Use your local tools, then summarize the configured model."'
+```
+
+The default tool surface is intentionally narrow:
+`local_llm.health` reports the configured local runtime, and
+`local_llm.model_info` reads the repo-local model catalog. Set
+`LOCAL_LLM_AGENT_MCP_TOOLS=*` or pass `--allowed-mcp-tools '*'` only when the
+full repo-local MCP toolset is desired.
+
+## Package CLI
+
+Install the package when you want direct console scripts:
+
+```bash
+python3 -m pip install -e .
+local-llm-mcp --list-tools
+local-llm-mcp --call local_llm.health
+local-llm-agent --offline --prompt "Report local agent readiness."
+```
 
 Model swapping is intentionally catalog-driven. Change `LOCAL_LLM_PROFILE` or
 `LOCAL_LLM_MODEL` without editing Codex or AgentCanon configuration.
 
-AgentCanon remains a development harness for this repository. The local LLM
-runtime code lives in `python/local_llm_agent/`, with model profiles in
-`vendor/local-llm-server/models.toml`.
+AgentCanon remains a development harness for parent repositories. The local LLM
+runtime code lives in `src/local_llm_agent/`, with model profiles in
+`src/local_llm_agent/models.toml`.
+
+## Release Preparation
+
+Run the deterministic release-prep gate from this submodule:
+
+```bash
+make release-check
+```
+
+The gate verifies the tracked release surface, runs MCP tool listing, MCP
+health, offline Pydantic AI agent wiring, pytest, pyright, ruff, a no-dependency
+wheel build under `.release/wheels`, and installed console-script smoke for
+`local-llm-mcp` and `local-llm-agent` from `.release/install` with runtime
+dependencies installed. It does not require a live model, GGUF file, or parent
+repository. Container release evidence is separate because it builds llama.cpp:
+
+```bash
+make container-health
+```
