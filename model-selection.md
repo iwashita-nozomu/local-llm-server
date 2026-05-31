@@ -3,8 +3,7 @@
 @dependency-start
 responsibility Documents local LLM model selection for coding-agent experiments.
 upstream design README.md local LLM runtime entrypoint
-downstream environment models.toml machine-readable model catalog
-downstream implementation ../../experiments/local-llm-agent/cases.py probes coding-agent behavior
+downstream environment src/local_llm_agent/models.toml machine-readable model catalog
 @dependency-end
 -->
 
@@ -56,16 +55,16 @@ and managed-run validation.
 Use the combined LocalLLM MCP container as the default boundary on this PC:
 
 ```bash
-make local-llm-mcp-container-build
+make container-build
 docker run --rm -i \
-  --env-file vendor/local-llm-server/env.example \
+  --env-file env.example \
   -p 127.0.0.1:8080:8080 \
   -v "$PWD/.state/local-llm/models:/models:ro" \
   local-llm-mcp
 ```
 
 The container starts `llama-server` internally and keeps MCP stdio as the
-foreground process. Use `make local-llm-mcp-container-health` from the
+foreground process. Use `make container-health` from the
 development container to prove that the dev image can build and run the target
 MCP container before a GGUF model is downloaded.
 
@@ -96,10 +95,20 @@ vllm serve zai-org/GLM-4.5-Air-FP8 \
 
 ## Experiment Protocol
 
-Run `make local-llm-smoke` first. It exercises the managed-run path in offline
-mode and should pass without a model server.
+Run the submodule release-prep checks first. They exercise MCP and agent wiring
+in offline mode and should pass without a model server:
 
-Run `make local-llm-probe` only after a real endpoint is up. The probe checks:
+```bash
+make release-check
+```
+
+Parent repositories may expose managed experiment targets such as
+`make local-llm-smoke` or `make local-llm-probe`, but those commands are
+parent-owned wrappers and are not part of this standalone submodule command
+surface.
+
+From a parent repository root, run `make local-llm-probe` only after a real
+endpoint is up. The probe checks:
 
 - basic instruction following;
 - JSON-ish command planning;

@@ -1,11 +1,11 @@
 # @dependency-start
-# responsibility Builds the repo-local LocalLLM MCP container with llama.cpp inside.
+# responsibility Builds the standalone LocalLLM MCP container with llama.cpp inside.
 # upstream design README.md documents the LocalLLM runtime boundary.
 # upstream design model-selection.md selects the default this-PC model profile.
-# upstream design ../../docker/README.md documents development-container Docker usage.
-# upstream implementation ../../python/local_llm_agent/mcp_server.py provides the MCP stdio process.
+# upstream implementation src/local_llm_agent/mcp_server.py provides the MCP stdio process.
+# upstream implementation pyproject.toml declares the package runtime dependencies.
 # downstream environment env.example provides runtime defaults.
-# downstream implementation ../../Makefile exposes build/run smoke targets.
+# downstream implementation Makefile exposes standalone build/run smoke targets.
 # @dependency-end
 
 ARG PYTHON_VERSION=3.11
@@ -60,16 +60,17 @@ WORKDIR /workspace
 
 COPY --from=llama-builder /src/llama.cpp/build/bin/llama-server /usr/local/bin/llama-server
 COPY --from=llama-builder /src/llama.cpp/build/bin/lib*.so* /usr/local/lib/
-COPY python/local_llm_agent /workspace/python/local_llm_agent
-COPY vendor/local-llm-server/models.toml /workspace/vendor/local-llm-server/models.toml
-COPY vendor/local-llm-server/entrypoint.sh /workspace/vendor/local-llm-server/entrypoint.sh
+COPY pyproject.toml README.md LICENSE /workspace/vendor/local-llm-server/
+COPY src /workspace/vendor/local-llm-server/src
+COPY entrypoint.sh /workspace/vendor/local-llm-server/entrypoint.sh
 
-ENV PYTHONPATH=/workspace/python \
-    LD_LIBRARY_PATH=/usr/local/lib \
+RUN python -m pip install --no-cache-dir /workspace/vendor/local-llm-server
+
+ENV LD_LIBRARY_PATH=/usr/local/lib \
     LOCAL_LLM_BASE_URL=http://127.0.0.1:8080/v1 \
     LOCAL_LLM_PROFILE=qwen3-4b-instruct-2507-llama-cpp \
     LOCAL_LLM_MODEL=qwen3-4b-instruct-2507 \
-    LOCAL_LLM_CATALOG_PATH=/workspace/vendor/local-llm-server/models.toml \
+    LOCAL_LLM_CONTAINER_RUNTIME=Dockerfile \
     LOCAL_LLM_HOST=0.0.0.0 \
     LOCAL_LLM_PORT=8080 \
     LOCAL_LLM_GGUF_PATH=/models/qwen3-4b-instruct-2507-q4_k_m.gguf \
