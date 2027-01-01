@@ -228,18 +228,16 @@ runtime code lives in `src/local_llm_agent/`, with model profiles in
 
 ## Release Preparation
 
-Run the deterministic release-prep gate from this submodule:
+Build the wheel and run the behavior tests:
 
 ```bash
 make release-check
 ```
 
-The gate verifies the tracked release surface, runs MCP tool listing, MCP
-health, offline Pydantic AI agent wiring, pytest, pyright, ruff, a no-dependency
-wheel build under `.release/wheels`, and installed console-script smoke for
-`local-llm-mcp` and `local-llm-agent` from `.release/install` with runtime
-dependencies installed. It does not require a live model, GGUF file, or parent
-repository. Container release evidence is separate because it builds llama.cpp:
+The command runs pytest and builds the wheel under `.release/wheels`; it does not
+require a live model, GGUF file, or parent repository. Other development checks
+can be run independently when relevant. Container release evidence is separate
+because it builds llama.cpp:
 
 ```bash
 make container-health
