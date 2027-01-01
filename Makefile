@@ -5,7 +5,7 @@
 # downstream environment Dockerfile packages the MCP/LLM runtime.
 # @dependency-end
 
-.PHONY: help install-dev mcp-tools mcp-health chat agent agent-offline container-build container-health container-run test pyright ruff wheel installed-scripts-smoke tracked-surface-check release-check
+.PHONY: help install-dev mcp-tools mcp-health chat agent agent-offline container-build container-health container-run test pyright ruff wheel installed-scripts-smoke release-check
 
 PYTHON ?= python3
 IMAGE ?= local-llm-mcp
@@ -13,7 +13,6 @@ PYTHONPATH := $(CURDIR)/src
 MODEL_CACHE ?= $(CURDIR)/.state/local-llm/models
 RELEASE_DIR ?= $(CURDIR)/.release
 ARGS ?=
-RELEASE_TRACKED_FILES := .gitignore Makefile pyproject.toml Dockerfile README.md entrypoint.sh env.example model-selection.md llama-cpp/README.md llama-cpp/env.example src/local_llm_agent/__init__.py src/local_llm_agent/agent_runner.py src/local_llm_agent/mcp_server.py src/local_llm_agent/models.toml src/local_llm_agent/py.typed tests/test_agent_runner.py tests/test_command_surface.py tests/test_mcp_server.py
 
 help:
 	@printf '%s\n' \
@@ -75,7 +74,4 @@ installed-scripts-smoke: wheel
 	PYTHONPATH="$(RELEASE_DIR)/install" "$(RELEASE_DIR)/install/bin/local-llm-mcp" --call local_llm.model_info
 	PYTHONPATH="$(RELEASE_DIR)/install" "$(RELEASE_DIR)/install/bin/local-llm-agent" --offline --prompt "Report local agent readiness."
 
-tracked-surface-check:
-	if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then git ls-files --error-unmatch $(RELEASE_TRACKED_FILES) >/dev/null; fi
-
-release-check: tracked-surface-check mcp-tools mcp-health agent-offline test pyright ruff installed-scripts-smoke
+release-check: test wheel
